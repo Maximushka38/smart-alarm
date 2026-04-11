@@ -1,0 +1,59 @@
+workflows:
+  ios-release:
+    name: iOS Release Build
+    max_build_duration: 60
+    instance_type: mac_mini_m2  # macOS машина для iOS
+
+    environment:
+      flutter: 3.41.6
+      xcode: latest
+      cocoapods: default
+      # Сертификаты и профили из Codemagic Code Signing
+      ios_signing:
+        distribution_type: app_store   # или ad_hoc для тестирования
+        bundle_identifier: com.example.app1
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+
+      - name: Install CocoaPods
+        script: |
+          cd ios
+          pod install
+
+      - name: Build iOS (no codesign — для IPA без публикации)
+        script: |
+          flutter build ios --release --no-codesign
+
+      # Раскомментировать если есть Apple Developer аккаунт + сертификаты в Codemagic
+      # - name: Build IPA (с подписью)
+      #   script: |
+      #     flutter build ipa --release \
+      #       --export-options-plist=/Users/builder/export_options.plist
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/archive/*.xcarchive
+      - flutter_drive.log
+
+    publishing:
+      # Опционально: отправка в TestFlight
+      # app_store_connect:
+      #   api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+      #   key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+      #   issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+      #   submit_to_testflight: true
+      email:
+        recipients:
+          - your@email.com  # ← замени на свой email
+        notify:
+          success: true
+          failure: true
